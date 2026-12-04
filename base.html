@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}SkyGuard{% endblock %} · UAV Wildfire Detection</title>
+  <meta name="description" content="SkyGuard analyses UAV thermal imagery to detect heat signatures, score wildfire risk and forecast spread.">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230c121b'/%3E%3Cpath d='M16 6c1.5 3.5.4 5.4-1.2 7.2C13 15.2 11 17 11 20a5 5 0 0 0 10 0c0-1.3-.5-2.4-1.3-3.3' stroke='%23ff7a1a' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <header class="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="{{ url_for('index') }}" aria-label="SkyGuard home">
+        <span class="brand-mark">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>
+          </svg>
+        </span>
+        <span class="brand-text">SkyGuard<small>UAV wildfire detection</small></span>
+      </a>
+
+      <button class="nav-toggle" id="nav-toggle" aria-label="Toggle navigation" aria-expanded="false">☰</button>
+
+      <nav class="nav-links" id="nav-links">
+        <a href="{{ url_for('index') }}" class="{{ 'active' if request.endpoint == 'index' else '' }}">Detect</a>
+        <a href="{{ url_for('live') }}" class="{{ 'active' if request.endpoint in ['live'] else '' }}">Live feed</a>
+        <a href="{{ url_for('dashboard') }}" class="{{ 'active' if request.endpoint in ['dashboard', 'result'] else '' }}">Dashboard</a>
+        <a href="{{ url_for('map_view') }}" class="{{ 'active' if request.endpoint == 'map_view' else '' }}">Map</a>
+        <a href="{{ url_for('about') }}" class="{{ 'active' if request.endpoint == 'about' else '' }}">About</a>
+        {% if current_user %}
+          <span class="nav-user">Signed in as <b>{{ current_user.username }}</b></span>
+          <form action="{{ url_for('logout') }}" method="post" class="inline-form">
+            <button class="btn btn-ghost btn-sm" type="submit">Sign out</button>
+          </form>
+        {% else %}
+          <a class="btn btn-ghost btn-sm" href="{{ url_for('login') }}">Sign in</a>
+        {% endif %}
+        <a class="btn btn-primary btn-sm" href="{{ url_for('index') }}">New scan</a>
+      </nav>
+    </div>
+  </header>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="container flash-stack">
+        {% for category, message in messages %}
+          <div class="flash {{ category }}">{{ message }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  <main class="container main">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>SkyGuard · UAV thermal wildfire detection</span>
+      <span>Computer-vision prototype · {{ current_year }}</span>
+    </div>
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

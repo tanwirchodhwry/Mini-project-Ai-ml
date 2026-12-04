@@ -1,0 +1,39 @@
+# Keep the build context small and avoid leaking local data/secrets.
+
+# Version control / editors
+.git
+.gitignore
+.vscode
+.idea
+
+# Local-only files
+context.md
+.env
+.env.*
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Local runtime data
+instance/
+*.db
+*.sqlite3
+static/uploads/*
+static/results/*
+!static/uploads/.gitkeep
+!static/results/.gitkeep
+
+# Not needed inside the image
+scripts/
+README.md
+render.yaml
+Procfile
+compose.yaml
+Dockerfile
+.dockerignore

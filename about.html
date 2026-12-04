@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}About{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow"><span class="dot"></span> Mini project</span>
+    <h1>About SkyGuard</h1>
+    <p class="muted">UAV thermal imaging for early wildfire detection, monitoring and spread prediction.</p>
+  </div>
+</div>
+
+<div class="about-grid">
+  <div class="stack">
+    <section class="card prose">
+      <h2>The problem</h2>
+      <p>
+        Wildfires are among the most destructive natural disasters, and early detection is critical
+        for protecting ecosystems and human life. Traditional methods — ground patrols and satellite
+        imagery — are limited by latency, cloud cover and coarse resolution. UAVs carrying thermal
+        sensors can capture real-time, high-resolution heat imagery, but those frames still need to
+        be processed quickly to be useful.
+      </p>
+
+      <h2>The solution</h2>
+      <p>
+        SkyGuard is a Flask web application that turns a UAV thermal frame into an actionable alert:
+        it segments heat signatures, estimates temperatures, scores wildfire risk and forecasts how
+        fast the head fire could spread. Every scan can be geotagged, stored, mapped, and escalated
+        through alerts so operators can monitor a trend over time rather than a single frame.
+      </p>
+    </section>
+
+    <section class="card">
+      <h3>Processing pipeline</h3>
+      <div class="flow">
+        <div class="flow-step"><b>1 · Upload</b><span>Thermal frame (PNG/JPG/TIFF)</span></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><b>2 · Preprocess</b><span>8-bit normalise · grayscale</span></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><b>3 · Segment</b><span>Otsu + percentile mask</span></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><b>4 · Analyse</b><span>Components · temperatures</span></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><b>5 · Predict</b><span>Risk score · spread rate</span></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><b>6 · Store</b><span>SQLite history dashboard</span></div>
+      </div>
+    </section>
+
+    <section class="card prose">
+      <h2>Detection &amp; risk model</h2>
+      <p>
+        Grayscale intensity is mapped to a <b>10–120 °C</b> thermal range. Hot pixels are selected with
+        an adaptive threshold that blends Otsu's method and a percentile cut-off controlled by the
+        sensitivity slider. Morphological opening/closing removes sensor noise, and connected
+        components with a minimum area become hotspots.
+      </p>
+      <p>The 0–100 risk score combines:</p>
+      <ul class="tick-list">
+        <li><b>Heat</b> — peak temperature of the hottest signature (34%)</li>
+        <li><b>Fire area</b> — fraction of the frame that is burning (25%)</li>
+        <li><b>Wind</b> — speed drives oxygen supply and spotting (15%)</li>
+        <li><b>Dryness</b> — inverse relative humidity (11%)</li>
+        <li><b>Ambient heat</b> and <b>slope</b> — pre-heating and uphill acceleration (15%)</li>
+      </ul>
+      <p>
+        When ML is enabled, a <b>Logistic Regression</b> model (trained on a synthetic thermal dataset)
+        estimates fire probability from temperature, area, hotspot count and weather. The final score is a
+        blend: <b>60% CV risk + 40% ML probability</b>.
+      </p>
+      <p>
+        The spread forecast uses a simplified head-fire rate that scales with wind, dryness, slope and
+        fire intensity, then reports the estimated time for the fire to reach one kilometre.
+      </p>
+    </section>
+
+    <section class="card prose">
+      <h2>Added features</h2>
+      <ul class="tick-list">
+        <li><b>Live feed</b> — demo simulated MJPEG stream or RTSP/webcam source with frame capture.</li>
+        <li><b>GPS map</b> — latitude/longitude geotagging and Leaflet/OpenStreetMap marker view.</li>
+        <li><b>ML model</b> — Logistic Regression fire-probability blend (synthetic training data).</li>
+        <li><b>Login</b> — session-based operator accounts; dashboard/map/live/delete are protected.</li>
+        <li><b>Alerts</b> — High/Extreme detections are logged; optional SMTP email / Twilio SMS via env vars.</li>
+      </ul>
+    </section>
+
+    <section class="card prose">
+      <h2>Limitations &amp; future scope</h2>
+      <ul class="tick-list">
+        <li>Temperature values are relative unless calibrated with sensor radiometric metadata.</li>
+        <li>The ML model is a lightweight demo model trained on synthetic data; a CNN/YOLO trained on real thermal fire imagery would be stronger.</li>
+        <li>Live feed supports demo/RTSP/webcam sources; full MAVLink telemetry integration is a next step.</li>
+        <li>Email/SMS alerts require SMTP/Twilio credentials in environment variables.</li>
+        <li>Future: multi-frame fire-front tracking, richer role-based access, and production WSGI deployment.</li>
+      </ul>
+    </section>
+  </div>
+
+  <aside class="stack">
+    <section class="card">
+      <h3>Tech stack</h3>
+      <ul class="stack-list">
+        <li><b>Flask</b><span>Routes, auth sessions, uploads</span></li>
+        <li><b>OpenCV</b><span>CV pipeline, overlays, live feed</span></li>
+        <li><b>NumPy / scikit-learn</b><span>Math + ML fire probability</span></li>
+        <li><b>SQLite</b><span>Detections, users, alert log</span></li>
+        <li><b>Leaflet + JS/CSS</b><span>Map, drag-drop UI, dashboard</span></li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h3>Project structure</h3>
+      <pre class="tree">app.py          Flask routes
+detector.py     CV pipeline
+ml_model.py     ML fire probability
+alerts.py       Alert log / email / SMS
+auth.py         Login helpers
+database.py     SQLite layer
+templates/      Jinja pages
+static/         CSS, JS, images
+scripts/        Demo generator
+instance/       DB, model, alert log</pre>
+    </section>
+
+    <section class="card callout">
+      <h3>Run locally</h3>
+      <p>From the project root:</p>
+      <pre class="cmd">pip install -r requirements.txt
+python app.py</pre>
+      <p class="muted">Then open <b>http://127.0.0.1:5000</b>.</p>
+      <p class="muted" style="margin-top:8px;">Demo login: <b>admin</b> / <b>admin123</b></p>
+    </section>
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,38 @@
+name: skyguard
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: skyguard:local
+    ports:
+      # host:container - the app listens on 10000 inside the image.
+      - "5000:10000"
+    environment:
+      SECRET_KEY: ${SECRET_KEY:-dev-only-change-me}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123}
+      # Optional alert delivery (leave blank to keep local logging only).
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_USE_TLS: ${SMTP_USE_TLS:-1}
+      ALERT_EMAIL: ${ALERT_EMAIL:-}
+      TWILIO_SID: ${TWILIO_SID:-}
+      TWILIO_TOKEN: ${TWILIO_TOKEN:-}
+      TWILIO_FROM: ${TWILIO_FROM:-}
+      ALERT_SMS: ${ALERT_SMS:-}
+    volumes:
+      # Named volumes keep data across restarts without polluting the image.
+      - skyguard-data:/app/instance
+      - skyguard-uploads:/app/static/uploads
+      - skyguard-results:/app/static/results
+    restart: unless-stopped
+    init: true
+
+volumes:
+  skyguard-data:
+  skyguard-uploads:
+  skyguard-results:
