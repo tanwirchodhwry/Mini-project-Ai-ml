@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Map{% endblock %}
+
+{% block head %}
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow"><span class="dot"></span> Geotagged detections</span>
+    <h1>Detection map</h1>
+    <p class="muted">Every scan that includes GPS coordinates appears here as a risk-colored marker.</p>
+  </div>
+  <div class="page-head-actions">
+    <span class="hint">{{ stats.geo_count }} pinned</span>
+  </div>
+</div>
+
+<div class="layout-2">
+  <section class="card map-card">
+    <div id="map" class="map" aria-label="Detection map"></div>
+  </section>
+
+  <aside class="stack">
+    <section class="card">
+      <h3>Map legend</h3>
+      <ul class="legend">
+        <li><span class="dot low"></span><b>Low</b> routine patrol</li>
+        <li><span class="dot moderate"></span><b>Moderate</b> verify next pass</li>
+        <li><span class="dot high"></span><b>High</b> dispatch crew</li>
+        <li><span class="dot extreme"></span><b>Extreme</b> immediate action</li>
+      </ul>
+      <p class="muted" style="margin-top:14px;">Tip: run the demo from the Detect page to place a sample pin at Dehradun.</p>
+    </section>
+
+    <section class="card">
+      <h3>Pinned detections</h3>
+      {% if points %}
+        <div class="point-list">
+          {% for p in points[:12] %}
+            <a class="point-item" href="{{ url_for('result', detection_id=p.id) }}">
+              <span class="badge {{ p.risk_level|lower }}">{{ p.risk_level }}</span>
+              <span class="point-main">#{{ p.id }} {{ p.original_name }}</span>
+              <span class="muted">{{ '%.4f'|format(p.latitude) }}, {{ '%.4f'|format(p.longitude) }}</span>
+            </a>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="muted">No geotagged detections yet. Add latitude/longitude when analyzing a frame.</p>
+      {% endif %}
+    </section>
+  </aside>
+</div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script>
+    window.SKYGUARD_POINTS = {{ points|tojson }};
+  </script>
+  <script>
+    (function () {
+      const points = (window.SKYGUARD_POINTS || []).map(function (p) {
+        return {
+          id: p.id,
+          lat: p.latitude,
+          lon: p.longitude,
+          risk: p.risk_level,
+          score: p.risk_score,
+          name: p.original_name,
+          when: p.created_at,
+        };
+      }).filter(function (p) { return typeof p.lat === 'number' && typeof p.lon === 'number'; });
+
+      const map = L.map('map', { scrollWheelZoom: true });
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map);
+
+      const colors = { Low: '#22c55e', Moderate: '#f59e0b', High: '#f97316', Extreme: '#ef4444' };
+      const bounds = [];
+
+      points.forEach(function (p) {
+        const color = colors[p.risk] || '#ff7a1a';
+        const marker = L.circleMarker([p.lat, p.lon], {
+          radius: 9,
+          color: color,
+          weight: 2,
+          fillColor: color,
+          fillOpacity: 0.75
+        }).addTo(map);
+        marker.bindPopup(
+          '<b>#' + p.id + ' ' + p.name + '</b><br>' +
+          p.risk + ' risk (' + p.score + ')<br>' +
+          p.when + '<br><a href="/result/' + p.id + '">Open result</a>'
+        );
+        bounds.push([p.lat, p.lon]);
+      });
+
+      if (bounds.length) {
+        map.fitBounds(bounds, { padding: [30, 30], maxZoom: 13 });
+      } else {
+        map.setView([30.3165, 78.0322], 6); // Dehradun default
+      }
+    })();
+  </script>
+{% endblock %}
