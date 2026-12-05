@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}Detection #{{ d.id }}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <a class="back" href="{{ url_for('dashboard') }}">← Dashboard</a>
+    <h1>Analysis #{{ d.id }}</h1>
+    <p class="muted">{{ d.original_name }} · {{ d.created_at }} · source: {{ d.source or 'upload' }}</p>
+  </div>
+  <span class="badge {{ d.risk_level|lower }}">{{ d.risk_level }} risk</span>
+</div>
+
+<div class="result-grid">
+  <div class="stack">
+    <section class="card">
+      <div class="compare">
+        <figure>
+          <figcaption>Thermal frame</figcaption>
+          <img src="{{ url_for('static', filename='uploads/' ~ d.original_file) }}" alt="Uploaded thermal frame">
+        </figure>
+        <figure>
+          <figcaption>Detected heat signatures</figcaption>
+          <img src="{{ url_for('static', filename='results/' ~ d.result_file) }}" alt="Annotated detection overlay">
+        </figure>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h3>Detected hotspots</h3>
+        <span class="hint">{{ d.hotspot_count }} signature{{ '' if d.hotspot_count == 1 else 's' }}</span>
+      </div>
+      {% if d.hotspots %}
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Position</th>
+                <th>Size (px)</th>
+                <th>Area</th>
+                <th>Peak temp</th>
+                <th>Mean temp</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for hotspot in d.hotspots %}
+                <tr>
+                  <td><span class="hotspot-id">{{ hotspot.id }}</span></td>
+                  <td class="mono">x {{ hotspot.x }} · y {{ hotspot.y }}</td>
+                  <td class="mono">{{ hotspot.w }} × {{ hotspot.h }}</td>
+                  <td>{{ hotspot.area_pct }}%</td>
+                  <td><b>{{ hotspot.max_temp }} °C</b></td>
+                  <td class="muted">{{ hotspot.mean_temp }} °C</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="muted">No heat signature crossed the detection threshold. The scene looks thermally normal — try a higher sensitivity or a closer frame.</p>
+      {% endif %}
+    </section>
+
+    <section class="card">
+      <h3>Conditions at capture</h3>
+      <div class="kv-grid">
+        <div><span>Wind</span><b>{{ d.wind_speed }} km/h {{ d.wind_dir }}</b></div>
+        <div><span>Humidity</span><b>{{ d.humidity }}%</b></div>
+        <div><span>Air temperature</span><b>{{ d.air_temp }} °C</b></div>
+        <div><span>Slope</span><b>{{ d.slope }}%</b></div>
+        <div><span>Sensitivity</span><b>{{ d.sensitivity|round|int }}%</b></div>
+        <div><span>Threshold</span><b>{{ d.threshold_gray }} / 255</b></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3>UAV location</h3>
+      {% if d.latitude is not none and d.longitude is not none %}
+        <div class="kv-grid">
+          <div><span>Latitude</span><b>{{ '%.5f'|format(d.latitude) }}</b></div>
+          <div><span>Longitude</span><b>{{ '%.5f'|format(d.longitude) }}</b></div>
+          <div><span>Altitude</span><b>{{ d.altitude|round|int }} m</b></div>
+        </div>
+        <p class="muted" style="margin-top:12px;">This detection is pinned on the monitoring map.</p>
+        <a class="text-link" href="{{ url_for('map_view') }}">Open map →</a>
+      {% else %}
+        <p class="muted">No GPS coordinates were attached to this frame. Add latitude/longitude on the Detect or Live page to place it on the map.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <aside class="stack">
+    <section class="card gauge-card">
+      <div class="gauge" style="--value: {{ d.risk_score }}; --gauge-color: {{ risk_colors[d.risk_level] }};">
+        <div class="gauge-inner">
+          <span>{{ d.risk_score|round|int }}</span>
+          <small>risk score</small>
+        </div>
+      </div>
+      <p class="gauge-note">{{ d.priority }}</p>
+    </section>
+
+    <section class="card">
+      <h3>Key readings</h3>
+      <div class="stat-list">
+        <div><span>Hotspot area</span><b>{{ d.hotspot_area_pct }}%</b></div>
+        <div><span>Hotspots</span><b>{{ d.hotspot_count }}</b></div>
+        <div><span>Peak scene temp</span><b>{{ d.max_temp }} °C</b></div>
+        <div><span>Hottest signature</span><b>{% if d.fire_temp %}{{ d.fire_temp }} °C{% else %}—{% endif %}</b></div>
+        <div><span>Detection confidence</span><b>{{ d.confidence }}%</b></div>
+        <div><span>ML fire probability</span><b>{% if d.ml_probability is not none %}{{ (d.ml_probability * 100)|round(1) }}%{% else %}—{% endif %}</b></div>
+        <div><span>ML blended</span><b>{{ 'Yes' if d.ml_enabled else 'No' }}</b></div>
+      </div>
+    </section>
+
+    <section class="card forecast">
+      <h3>Spread forecast</h3>
+      {% if d.spread_kmh > 0 %}
+        <div class="forecast-main">{{ d.spread_kmh }} <small>km/h</small></div>
+        <p class="muted">Estimated head-fire rate · running downwind of {{ d.wind_dir }}</p>
+        <div class="stat-list">
+          <div><span>Time to 1 km</span><b>{% if d.eta_1km %}{{ d.eta_1km }} min{% else %}—{% endif %}</b></div>
+          <div><span>Priority</span><b>{{ d.risk_level }}</b></div>
+        </div>
+      {% else %}
+        <p class="muted">No active fire signature — a spread forecast is not applicable for this frame.</p>
+      {% endif %}
+    </section>
+
+    <section class="card">
+      <h3>Alert status</h3>
+      {% if d.risk_level in ['High', 'Extreme'] %}
+        <p><span class="badge {{ d.risk_level|lower }}">{{ d.risk_level }}</span></p>
+        <p class="muted">This detection was logged to the local alert log. If SMTP/Twilio env vars are configured, an email/SMS is also sent.</p>
+      {% else %}
+        <p class="muted">No alert triggered. Alerts are logged automatically for High and Extreme detections.</p>
+      {% endif %}
+    </section>
+
+    <section class="card actions-card">
+      <a class="btn btn-primary" href="{{ url_for('index') }}">Analyze another frame</a>
+      <a class="btn btn-ghost" href="{{ url_for('dashboard') }}">View dashboard</a>
+    </section>
+  </aside>
+</div>
+{% endblock %}
